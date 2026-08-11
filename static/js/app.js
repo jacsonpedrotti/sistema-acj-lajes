@@ -462,7 +462,10 @@
           ? rawBlob
           : new Blob([rawBlob], { type: "application/pdf" });
 
-      const filename = extrairNomeArquivo(res) || `Orçamento_ACJ_${payload.cliente.nome}.pdf`;
+      // Nome montado no cliente = idêntico ao digitado (mantém Ç, acentos etc.)
+      const filename =
+        montarNomePdf(payload.cliente.nome, payload.gerais.data) ||
+        extrairNomeArquivo(res);
 
       await baixarPdf(blob, filename);
 
@@ -475,8 +478,20 @@
     }
   }
 
+  function montarNomePdf(nomeCliente, dataBr) {
+    let nome = String(nomeCliente || "Cliente").trim();
+    // só remove caracteres proibidos em nome de arquivo
+    nome = nome.replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim() || "Cliente";
+
+    let ymd = "";
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(dataBr || ""));
+    if (m) ymd = `${m[3]}${m[2]}${m[1]}`;
+    else ymd = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+
+    return `Orçamento_ACJ_${nome}_${ymd}.pdf`;
+  }
+
   function extrairNomeArquivo(res) {
-    // Preferência: nome UTF-8 idêntico ao cliente
     const xName = res.headers.get("X-Filename");
     if (xName) {
       try {
@@ -496,34 +511,32 @@
       }
     }
 
-    const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(cd);
-    return plain?.[1]?.trim() || "";
-  }
-
-  function isAppleMobile() {
-    const ua = navigator.userAgent || "";
-    const iOS = /iPad|iPhone|iPod/.test(ua);
-    const iPadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-    return iOS || iPadOS;
+    return "";
   }
 
   async function baixarPdf(blob, filename) {
-    const url = URL.createObjectURL(blob);
+    const file = new File([blob], filename, {
+      type: "application/pdf",
+      lastModified: Date.now(),
+    });
 
-    // iPhone/iPad: atributo download quase não funciona no Safari
-    if (isAppleMobile()) {
-      const opened = window.open(url, "_blank");
-      if (!opened) {
-        // popup bloqueado — navega na aba atual
-        window.location.href = url;
-      } else {
-        toast("PDF aberto — toque em Compartilhar para salvar.");
+    // iOS/Android modernos: compartilha o ARQUIVO com o nome certo (com Ç)
+    // Não enviar url/text — isso gerava o link estranho no compartilhar
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: filename.replace(/\.pdf$/i, ""),
+        });
+        toast("PDF compartilhado!");
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        // se falhar, cai no download abaixo
       }
-      setTimeout(() => URL.revokeObjectURL(url), 120000);
-      return;
     }
 
-    // Desktop / Android
+    const url = URL.createObjectURL(file);
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;

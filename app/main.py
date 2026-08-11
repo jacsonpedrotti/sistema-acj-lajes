@@ -90,13 +90,8 @@ async def api_orcamento_pdf(payload: OrcamentoRequest):
         raise HTTPException(status_code=500, detail=f"Erro ao gerar PDF: {exc}") from exc
 
     filename = nome_arquivo_sugerido(cliente.get("nome", ""), gerais.get("data", ""))
-    # fallback ASCII + filename* UTF-8 (mantém acentos/ç no nome real)
-    ascii_fallback = (
-        filename.encode("ascii", "ignore").decode("ascii").strip().replace('"', "")
-        or "Orcamento_ACJ.pdf"
-    )
-    if not ascii_fallback.lower().endswith(".pdf"):
-        ascii_fallback += ".pdf"
+    # Fallback ASCII com transliteração (Ç→C), sem apagar letras
+    ascii_fallback = _ascii_filename(filename)
     encoded = quote(filename, safe="")
 
     return Response(
@@ -104,17 +99,42 @@ async def api_orcamento_pdf(payload: OrcamentoRequest):
         media_type="application/pdf",
         headers={
             "Content-Disposition": (
-                f'attachment; filename="{ascii_fallback}"; '
+                f"attachment; filename=\"{ascii_fallback}\"; "
                 f"filename*=UTF-8''{encoded}"
             ),
             "Content-Length": str(len(pdf_bytes)),
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
-            # header auxiliar para o front usar o nome idêntico ao cliente
             "X-Filename": encoded,
             "Access-Control-Expose-Headers": "Content-Disposition, X-Filename",
         },
     )
+
+
+def _ascii_filename(name: str) -> str:
+    """Converte acentos sem remover letras (Treliçadas → Trelicadas)."""
+    tabela = str.maketrans(
+        {
+            "á": "a", "à": "a", "â": "a", "ã": "a", "ä": "a",
+            "Á": "A", "À": "A", "Â": "A", "Ã": "A", "Ä": "A",
+            "é": "e", "è": "e", "ê": "e", "ë": "e",
+            "É": "E", "È": "E", "Ê": "E", "Ë": "E",
+            "í": "i", "ì": "i", "î": "i", "ï": "i",
+            "Í": "I", "Ì": "I", "Î": "I", "Ï": "I",
+            "ó": "o", "ò": "o", "ô": "o", "õ": "o", "ö": "o",
+            "Ó": "O", "Ò": "O", "Ô": "O", "Õ": "O", "Ö": "O",
+            "ú": "u", "ù": "u", "û": "u", "ü": "u",
+            "Ú": "U", "Ù": "U", "Û": "U", "Ü": "U",
+            "ç": "c", "Ç": "C",
+            "ñ": "n", "Ñ": "N",
+        }
+    )
+    texto = (name or "Orcamento_ACJ.pdf").translate(tabela)
+    texto = "".join(ch if ord(ch) < 128 else "" for ch in texto)
+    texto = texto.replace('"', "").strip() or "Orcamento_ACJ.pdf"
+    if not texto.lower().endswith(".pdf"):
+        texto += ".pdf"
+    return texto
 
 
 @app.get("/api/empresa")
