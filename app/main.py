@@ -62,9 +62,15 @@ async def api_cnpj(cnpj: str):
 
 @app.post("/api/orcamento/pdf")
 async def api_orcamento_pdf(payload: OrcamentoRequest):
-    # Persistir produtos novos digitados livremente
+    # Persistir produtos novos — nunca pode derrubar a geração do PDF
+    # (na Vercel o filesystem é read-only; a gravação é best-effort)
     for item in payload.itens:
-        add_or_update_product(item.tipo_item, item.unidade or guess_unidade(item.tipo_item))
+        try:
+            add_or_update_product(
+                item.tipo_item, item.unidade or guess_unidade(item.tipo_item)
+            )
+        except Exception:  # noqa: BLE001
+            pass
 
     cliente = payload.cliente.model_dump()
     gerais = payload.gerais.model_dump()
@@ -84,12 +90,22 @@ async def api_orcamento_pdf(payload: OrcamentoRequest):
         raise HTTPException(status_code=500, detail=f"Erro ao gerar PDF: {exc}") from exc
 
     filename = nome_arquivo_sugerido(cliente.get("nome", ""), gerais.get("data", ""))
+    # filename ASCII seguro (iOS/Safari quebra com acentos no header)
+    safe_name = (
+        filename.encode("ascii", "ignore").decode("ascii").replace(" ", "_")
+        or "Orcamento_ACJ.pdf"
+    )
+    if not safe_name.lower().endswith(".pdf"):
+        safe_name += ".pdf"
+
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            "Content-Length": str(len(pdf_bytes)),
             "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 

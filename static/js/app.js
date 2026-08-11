@@ -456,29 +456,60 @@
         throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
       }
 
-      const blob = await res.blob();
+      const rawBlob = await res.blob();
+      const blob =
+        rawBlob.type === "application/pdf"
+          ? rawBlob
+          : new Blob([rawBlob], { type: "application/pdf" });
+
       const cd = res.headers.get("Content-Disposition") || "";
       const match = /filename="?([^"]+)"?/.exec(cd);
-      const filename = match?.[1] || "Orcamento_ACJ.pdf";
+      const filename = (match?.[1] || "Orcamento_ACJ.pdf").replace(/[^\w.\-]+/g, "_");
 
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      await baixarPdf(blob, filename);
 
-      // atualiza catálogo (produtos novos persistidos no servidor)
       loadProdutos();
-      toast("PDF gerado com sucesso!");
     } catch (err) {
       toast(err.message || "Falha ao gerar PDF.", true);
     } finally {
       els.btnGerarPdf.disabled = false;
-      els.btnGerarPdf.textContent = "Gerar PDF do orçamento";
+      els.btnGerarPdf.textContent = "Gerar PDF";
     }
+  }
+
+  function isAppleMobile() {
+    const ua = navigator.userAgent || "";
+    const iOS = /iPad|iPhone|iPod/.test(ua);
+    const iPadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+    return iOS || iPadOS;
+  }
+
+  async function baixarPdf(blob, filename) {
+    const url = URL.createObjectURL(blob);
+
+    // iPhone/iPad: atributo download quase não funciona no Safari
+    if (isAppleMobile()) {
+      const opened = window.open(url, "_blank");
+      if (!opened) {
+        // popup bloqueado — navega na aba atual
+        window.location.href = url;
+      } else {
+        toast("PDF aberto — toque em Compartilhar para salvar.");
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+      return;
+    }
+
+    // Desktop / Android
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast("PDF gerado com sucesso!");
   }
 
   function limparTudo() {

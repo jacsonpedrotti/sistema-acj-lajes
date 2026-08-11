@@ -278,13 +278,29 @@ def gerar_pdf_bytes(cliente: dict, gerais: dict, itens: list[dict]) -> bytes:
     elements.append(Spacer(1, 6 * mm))
 
     # --- Cabeçalho: logo + orçamento ---
+    # Redimensiona a logo antes (Vercel tem memória limitada; PNG original é pesado)
     logo_path = ASSETS_DIR / "logo.png"
+    logo_el = Paragraph("<b>ACJ</b>", styles["body_b"])
     if logo_path.exists():
-        logo = Image(str(logo_path))
-        logo._restrictSize(48 * mm, 28 * mm)
-        logo_el = logo
-    else:
-        logo_el = Paragraph("<b>ACJ</b>", styles["body_b"])
+        try:
+            from PIL import Image as PILImage
+
+            buf = io.BytesIO()
+            with PILImage.open(logo_path) as pil_logo:
+                pil_logo = pil_logo.convert("RGBA")
+                pil_logo.thumbnail((720, 420), PILImage.Resampling.LANCZOS)
+                pil_logo.save(buf, format="PNG", optimize=True)
+            buf.seek(0)
+            logo = Image(buf)
+            logo._restrictSize(48 * mm, 28 * mm)
+            logo_el = logo
+        except Exception:
+            try:
+                logo = Image(str(logo_path))
+                logo._restrictSize(48 * mm, 28 * mm)
+                logo_el = logo
+            except Exception:
+                logo_el = Paragraph("<b>ACJ</b>", styles["body_b"])
 
     right_block = [
         Paragraph("ORÇAMENTO", styles["orcamento_title"]),
