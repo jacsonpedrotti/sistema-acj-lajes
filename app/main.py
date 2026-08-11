@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from app.cnpj_service import consultar_cnpj
+from app.config import EMPRESA, STATIC_DIR, TEMPLATES_DIR
+from app.models import OrcamentoRequest, ProdutoCreate
+from app.pdf_service import gerar_pdf_bytes, nome_arquivo_sugerido
+from app.products import add_or_update_product, guess_unidade, list_products
+
+app = FastAPI(
+    title="ACJ Lajes — Gerador de Orçamentos",
+    description="Sistema web de orçamentos da ACJ Lajes Treliçadas",
+    version="2.0.0",
+)
+
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+
+@app.get("/", response_class=HTMLResponse)
+async def home(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {
+            "empresa": EMPRESA,
+            "hoje": date.today().strftime("%Y-%m-%d"),
+        },
+    )
+
+
+@app.get("/api/produtos")
+async def api_produtos():
+    return {"produtos": list_products()}
+
+
+@app.post("/api/produtos")
+async def api_criar_produto(payload: ProdutoCreate):
+    produto = add_or_update_product(payload.nome, payload.unidade)
+    return {"ok": True, "produto": produto}
+
+
+@app.get("/api/produtos/unidade")
+async def api_unidade(nome: str):
+    return {"nome": nome, "unidade": guess_unidade(nome)}
+
+
+@app.get("/api/cnpj/{cnpj}")
+async def api_cnpj(cnpj: str):
+    resultado = await consultar_cnpj(cnpj)
+    if not resultado.get("ok"):
+        raise HTTPException(status_code=404, detail=resultado.get("erro", "CNPJ não encontrado"))
+    return resultado
+
+
+@app.post("/api/orcamento/pdf")
+async def api_orcamento_pdf(payload: OrcamentoRequest):
+    # Persistir produtos novos digitados livremente
+    for item in payload.itens:
+        add_or_update_product(item.tipo_item, item.unidade or guess_unidade(item.tipo_item))
+
+    cliente = payload.cliente.model_dump()
+    gerais = payload.gerais.model_dump()
+    if not gerais.get("dados_pagamento"):
+        gerais["dados_pagamento"] = EMPRESA["pix_texto"]
+
+    itens = []
+    for item in payload.itens:
+        d = item.model_dump()
+        if not d.get("unidade"):
+            d["unidade"] = guess_unidade(d["tipo_item"])
+        itens.append(d)
+
+    try:
+        pdf_bytes = gerar_pdf_bytes(cliente, gerais, itens)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"Erro ao gerar PDF: {exc}") from exc
+
+    filename = nome_arquivo_sugerido(cliente.get("nome", ""), gerais.get("data", ""))
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.get("/api/empresa")
+async def api_empresa():
+    return EMPRESA

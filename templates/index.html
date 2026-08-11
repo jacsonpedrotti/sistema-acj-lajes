@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ff6a00" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>ACJ Lajes — Gerador de Orçamentos</title>
+  <link rel="icon" href="/static/img/acjlajes.ico" type="image/x-icon" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <div class="bg-mesh" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/static/img/logo.png" alt="ACJ Lajes Treliçadas" class="brand-logo" />
+      </div>
+      <div class="topbar-meta">
+        <span class="pill">Orçamentos online</span>
+        <a class="wa-link" href="https://wa.me/{{empresa.telefone_limpo}}" target="_blank" rel="noopener">
+          <img src="/static/img/whatsapp.png" alt="" />
+          <span class="wa-full">{{ empresa.telefone }}</span>
+          <span class="wa-short">WhatsApp</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero-strip">
+      <div class="hero-copy">
+        <h1>Novo orçamento</h1>
+        <p>Busque o cliente pelo CNPJ, adicione os itens e gere o PDF em segundos.</p>
+      </div>
+      <div class="hero-total" id="heroTotal">
+        <span>Total</span>
+        <strong id="totalGeralDisplay">R$ 0,00</strong>
+      </div>
+    </section>
+
+    <form id="orcamentoForm" autocomplete="on">
+      <div class="grid-2">
+        <section class="card">
+          <header class="card-head">
+            <h2>Cliente</h2>
+            <p>Digite o CNPJ para preencher nome e endereço automaticamente.</p>
+          </header>
+
+          <div class="field-row field-row--doc">
+            <label class="field field--tipo">
+              <span>Tipo</span>
+              <select id="documentoTipo" name="documento_tipo">
+                <option value="CPF">CPF</option>
+                <option value="CNPJ" selected>CNPJ</option>
+              </select>
+            </label>
+            <label class="field field--doc grow">
+              <span>Documento</span>
+              <div class="input-with-action">
+                <input id="documentoNumero" name="documento_numero" inputmode="numeric" placeholder="00.000.000/0000-00" enterkeyhint="search" />
+                <button type="button" id="btnBuscarCnpj" class="btn btn-secondary btn-sm" title="Buscar dados do CNPJ">
+                  Buscar
+                </button>
+              </div>
+              <small id="cnpjStatus" class="hint" aria-live="polite"></small>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Nome / Razão social</span>
+            <input id="clienteNome" name="nome" placeholder="Nome do cliente ou empresa" required enterkeyhint="next" />
+          </label>
+
+          <label class="field">
+            <span>Endereço / Obra</span>
+            <input id="clienteEndereco" name="endereco" placeholder="Rua, número, bairro, cidade — UF" enterkeyhint="next" />
+          </label>
+        </section>
+
+        <section class="card">
+          <header class="card-head">
+            <h2>Condições</h2>
+            <p>Data, prazo, pagamento e desconto do orçamento.</p>
+          </header>
+
+          <div class="field-row field-row--dates">
+            <label class="field">
+              <span>Data</span>
+              <input type="date" id="dataOrcamento" name="data" value="{{ hoje }}" required />
+            </label>
+            <label class="field">
+              <span>Prazo (dias)</span>
+              <input type="number" id="prazoEntrega" name="prazo_entrega" min="1" inputmode="numeric" value="{{ empresa.prazo_padrao_dias }}" />
+            </label>
+            <label class="field">
+              <span>Validade (dias)</span>
+              <input type="number" id="validadeDias" name="validade_dias" min="1" inputmode="numeric" value="{{ empresa.validade_dias }}" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Forma de pagamento</span>
+            <input id="formaPagamento" name="forma_pagamento" value="{{ empresa.forma_pagamento_padrao }}" />
+          </label>
+
+          <label class="field">
+            <span>Dados para pagamento</span>
+            <textarea id="dadosPagamento" name="dados_pagamento" rows="2">{{ empresa.pix_texto }}</textarea>
+          </label>
+
+          <div class="field-row field-row--desc">
+            <label class="field">
+              <span>Tipo de desconto</span>
+              <select id="descontoTipo" name="desconto_tipo">
+                <option value="porcentagem">Porcentagem (%)</option>
+                <option value="fixo">Valor fixo (R$)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Desconto</span>
+              <input id="descontoValor" name="desconto_valor" inputmode="decimal" placeholder="Sem desconto" value="" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Observações (opcional)</span>
+            <textarea id="observacoes" name="observacoes" rows="2" placeholder="Ex.: medição sob responsabilidade do cliente..."></textarea>
+          </label>
+        </section>
+      </div>
+
+      <section class="card card--itens">
+        <header class="card-head">
+          <h2>Itens do orçamento</h2>
+          <p>Escolha um produto da lista ou digite um novo.</p>
+        </header>
+
+        <div class="item-composer">
+          <label class="field field--produto grow">
+            <span>Produto / Tipagem</span>
+            <div class="combo" id="produtoCombo">
+              <input
+                id="tipoItem"
+                name="tipo_item"
+                placeholder="Toque para ver os produtos"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="listaProdutos"
+              />
+              <button type="button" id="btnToggleProdutos" class="combo-toggle" aria-label="Ver produtos">▾</button>
+              <ul id="listaProdutos" class="combo-list" role="listbox" hidden></ul>
+            </div>
+          </label>
+
+          <label class="field field--unidade">
+            <span>Unidade</span>
+            <select id="unidadeItem" name="unidade">
+              <option value="m²">m²</option>
+              <option value="un">un</option>
+              <option value="m">m</option>
+              <option value="kg">kg</option>
+              <option value="pc">pc</option>
+            </select>
+          </label>
+
+          <label class="field field--extra grow">
+            <span>Descrição adicional</span>
+            <input id="descricaoAdicional" placeholder="Opcional" enterkeyhint="next" />
+          </label>
+
+          <label class="field field--qtd">
+            <span>Quantidade</span>
+            <input id="quantidade" inputmode="decimal" placeholder="0" enterkeyhint="next" />
+          </label>
+
+          <label class="field field--preco">
+            <span>Preço unitário</span>
+            <input id="precoUnitario" inputmode="decimal" placeholder="0,00" enterkeyhint="done" />
+          </label>
+
+          <div class="composer-actions">
+            <button type="button" id="btnAddItem" class="btn btn-primary">Adicionar item</button>
+          </div>
+        </div>
+
+        <!-- Cards mobile -->
+        <div class="items-cards" id="itensCards" aria-live="polite"></div>
+
+        <!-- Tabela desktop -->
+        <div class="table-wrap">
+          <table class="items-table" id="tabelaItens">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Descrição</th>
+                <th>Qtd</th>
+                <th>Unit.</th>
+                <th>Total</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="itensBody">
+              <tr class="empty-row">
+                <td colspan="6">Nenhum item ainda. Adicione o primeiro produto acima.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="totals-bar">
+          <div id="subtotalBlock" hidden>
+            <span>Subtotal</span>
+            <strong id="subtotalDisplay">R$ 0,00</strong>
+          </div>
+          <div id="descontoBlock" hidden>
+            <span>Desconto</span>
+            <strong id="descontoDisplay">—</strong>
+          </div>
+          <div class="totals-final">
+            <span>Total geral</span>
+            <strong id="totalGeralBar">R$ 0,00</strong>
+          </div>
+        </div>
+      </section>
+
+      <div class="actions-spacer" aria-hidden="true"></div>
+    </form>
+  </main>
+
+  <div class="actions-bar" id="actionsBar">
+    <div class="actions-total">
+      <span>Total do orçamento</span>
+      <strong id="totalSticky">R$ 0,00</strong>
+    </div>
+    <div class="actions-buttons">
+      <button type="button" id="btnLimpar" class="btn btn-ghost">Limpar</button>
+      <button type="submit" form="orcamentoForm" id="btnGerarPdf" class="btn btn-primary btn-lg">
+        Gerar PDF
+      </button>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-wrap">
+      <div class="footer-brand">
+        <img src="/static/img/logo.png" alt="ACJ Lajes Treliçadas" class="footer-logo" />
+        <strong class="footer-name">{{ empresa.nome }}</strong>
+        <p class="footer-tagline">Qualidade em lajes treliçadas para a sua obra</p>
+      </div>
+
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h3>Contato</h3>
+          <p>{{ empresa.contato }}</p>
+          <a href="https://wa.me/{{empresa.telefone_limpo}}" target="_blank" rel="noopener">{{ empresa.telefone }}</a>
+        </div>
+        <div class="footer-col">
+          <h3>Empresa</h3>
+          <p>CNPJ {{ empresa.cnpj }}</p>
+          <p>{{ empresa.razao_social }}</p>
+        </div>
+        <div class="footer-col">
+          <h3>Atendimento</h3>
+          <p>Orçamentos online</p>
+          <p>Entrega sob consulta</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="footer-bottom-inner">
+        <span>© {{ empresa.nome }}</span>
+        <span>Sistema de orçamentos</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    window.ACJ_CONFIG = {
+      pixTexto: {{ empresa.pix_texto | tojson }},
+      prazoPadrao: {{ empresa.prazo_padrao_dias }},
+      validadePadrao: {{ empresa.validade_dias }},
+    };
+  </script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

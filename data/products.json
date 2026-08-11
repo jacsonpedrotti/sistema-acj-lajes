@@ -1,0 +1,50 @@
+[
+  {
+    "nome": "LAJE TRELIÇADA H8 COM CERÂMICA",
+    "unidade": "m²"
+  },
+  {
+    "nome": "LAJE TRELIÇADA H8 COM EPS",
+    "unidade": "m²"
+  },
+  {
+    "nome": "LAJE TRELIÇADA H12 COM CERÂMICA",
+    "unidade": "m²"
+  },
+  {
+    "nome": "LAJE TRELIÇADA H12 COM EPS",
+    "unidade": "m²"
+  },
+  {
+    "nome": "LAJE TRELIÇADA H16 COM CERÂMICA",
+    "unidade": "m²"
+  },
+  {
+    "nome": "LAJE TRELIÇADA H16 COM EPS",
+    "unidade": "m²"
+  },
+  {
+    "nome": "LAJE TRELIÇADA H30 COM CERÂMICA",
+    "unidade": "m²"
+  },
+  {
+    "nome": "LAJE TRELIÇADA H30 COM EPS",
+    "unidade": "m²"
+  },
+  {
+    "nome": "PONTO DE LUZ CONCRETO",
+    "unidade": "un"
+  },
+  {
+    "nome": "MALHA POP",
+    "unidade": "un"
+  },
+  {
+    "nome": "PEÇA EPS",
+    "unidade": "un"
+  },
+  {
+    "nome": "PRODUTO NOVO CUSTOM",
+    "unidade": "un"
+  }
+]
