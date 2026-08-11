@@ -597,7 +597,10 @@ def gerar_pdf_bytes(cliente: dict, gerais: dict, itens: list[dict]) -> bytes:
 
 
 def nome_arquivo_sugerido(cliente_nome: str, data_str: str) -> str:
-    nome = "".join(c if c.isalnum() or c in (" ", "_", "-") else "" for c in (cliente_nome or "Cliente"))
-    nome = "_".join(nome.split()) or "Cliente"
+    """Usa o nome do cliente exatamente como informado (só remove caracteres inválidos de arquivo)."""
+    nome = (cliente_nome or "Cliente").strip()
+    for ch in '\\/:*?"<>|\n\r\t':
+        nome = nome.replace(ch, "")
+    nome = " ".join(nome.split()) or "Cliente"
     dt = _parse_data(data_str) or datetime.now()
-    return f"Orcamento_ACJ_{nome}_{dt.strftime('%Y%m%d')}.pdf"
+    return f"Orçamento_ACJ_{nome}_{dt.strftime('%Y%m%d')}.pdf"

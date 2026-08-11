@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
@@ -90,22 +90,29 @@ async def api_orcamento_pdf(payload: OrcamentoRequest):
         raise HTTPException(status_code=500, detail=f"Erro ao gerar PDF: {exc}") from exc
 
     filename = nome_arquivo_sugerido(cliente.get("nome", ""), gerais.get("data", ""))
-    # filename ASCII seguro (iOS/Safari quebra com acentos no header)
-    safe_name = (
-        filename.encode("ascii", "ignore").decode("ascii").replace(" ", "_")
+    # fallback ASCII + filename* UTF-8 (mantém acentos/ç no nome real)
+    ascii_fallback = (
+        filename.encode("ascii", "ignore").decode("ascii").strip().replace('"', "")
         or "Orcamento_ACJ.pdf"
     )
-    if not safe_name.lower().endswith(".pdf"):
-        safe_name += ".pdf"
+    if not ascii_fallback.lower().endswith(".pdf"):
+        ascii_fallback += ".pdf"
+    encoded = quote(filename, safe="")
 
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            "Content-Disposition": (
+                f'attachment; filename="{ascii_fallback}"; '
+                f"filename*=UTF-8''{encoded}"
+            ),
             "Content-Length": str(len(pdf_bytes)),
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
+            # header auxiliar para o front usar o nome idêntico ao cliente
+            "X-Filename": encoded,
+            "Access-Control-Expose-Headers": "Content-Disposition, X-Filename",
         },
     )
 

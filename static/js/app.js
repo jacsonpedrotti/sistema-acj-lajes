@@ -462,9 +462,7 @@
           ? rawBlob
           : new Blob([rawBlob], { type: "application/pdf" });
 
-      const cd = res.headers.get("Content-Disposition") || "";
-      const match = /filename="?([^"]+)"?/.exec(cd);
-      const filename = (match?.[1] || "Orcamento_ACJ.pdf").replace(/[^\w.\-]+/g, "_");
+      const filename = extrairNomeArquivo(res) || `Orçamento_ACJ_${payload.cliente.nome}.pdf`;
 
       await baixarPdf(blob, filename);
 
@@ -475,6 +473,31 @@
       els.btnGerarPdf.disabled = false;
       els.btnGerarPdf.textContent = "Gerar PDF";
     }
+  }
+
+  function extrairNomeArquivo(res) {
+    // Preferência: nome UTF-8 idêntico ao cliente
+    const xName = res.headers.get("X-Filename");
+    if (xName) {
+      try {
+        return decodeURIComponent(xName);
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const cd = res.headers.get("Content-Disposition") || "";
+    const star = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(cd);
+    if (star?.[1]) {
+      try {
+        return decodeURIComponent(star[1].trim().replace(/"/g, ""));
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(cd);
+    return plain?.[1]?.trim() || "";
   }
 
   function isAppleMobile() {
